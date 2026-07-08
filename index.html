@@ -111,6 +111,22 @@
     font-size: 12px;
   }
   #controls button:hover { background: rgba(255,255,255,0.1); }
+  #countLabel {
+    display: flex; align-items: center; gap: 8px;
+    color: #8f9ab5;
+  }
+  #ballsPerTeam {
+    width: 52px;
+    font-family: inherit;
+    font-size: 12px;
+    color: #e8ecf5;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    padding: 5px 6px;
+    text-align: center;
+  }
+  #ballsPerTeam:focus { outline: 1px solid rgba(120,160,255,0.5); }
 </style>
 </head>
 <body>
@@ -130,6 +146,9 @@
   </div>
   <div id="controls">
     <span>drift-merge simulation</span>
+    <label id="countLabel">balls per team
+      <input type="number" id="ballsPerTeam" min="1" max="40" value="8">
+    </label>
     <button id="resetBtn">Reset</button>
     <button id="pauseBtn">Pause</button>
   </div>
@@ -154,11 +173,26 @@
     red:  { core: '#ff5470', edge: '#8a1c34', glow: 'rgba(255,84,112,0.55)' }
   };
 
-  const START_BALLS_PER_TEAM = 8;
-  const START_RADIUS = 12;
+  const ballsPerTeamInput = document.getElementById('ballsPerTeam');
   const SAME_SIZE_TOLERANCE = 0.12; // within 12% counts as "same size"
-  const MAX_SPEED = 1.6;
-  const MIN_SPEED = 0.35;
+  const MAX_SPEED = 3.4;
+  const MIN_SPEED = 1.0;
+
+  function getBallsPerTeam() {
+    let v = parseInt(ballsPerTeamInput.value, 10);
+    if (isNaN(v)) v = 8;
+    v = Math.max(1, Math.min(40, v));
+    ballsPerTeamInput.value = v;
+    return v;
+  }
+
+  function getStartRadius(countPerTeam) {
+    // shrink balls a bit as the arena gets more crowded so they still fit
+    if (countPerTeam <= 8) return 12;
+    if (countPerTeam <= 16) return 9;
+    if (countPerTeam <= 26) return 7;
+    return 5.5;
+  }
 
   let balls = [];
   let effects = [];
@@ -177,7 +211,7 @@
 
   function makeBall(team, x, y, r) {
     const angle = rand(0, Math.PI * 2);
-    const speed = rand(0.6, 1.2);
+    const speed = rand(1.6, 2.6);
     return {
       x, y, r,
       vx: Math.cos(angle) * speed,
@@ -205,15 +239,18 @@
     pauseBtn.textContent = 'Pause';
 
     const teams = ['blue', 'red'];
+    const countPerTeam = getBallsPerTeam();
+    const startRadius = getStartRadius(countPerTeam);
     for (const team of teams) {
       let placed = 0;
       let attempts = 0;
-      while (placed < START_BALLS_PER_TEAM && attempts < 500) {
+      const maxAttempts = 2000;
+      while (placed < countPerTeam && attempts < maxAttempts) {
         attempts++;
-        const x = rand(START_RADIUS + 10, W - START_RADIUS - 10);
-        const y = rand(START_RADIUS + 10, H - START_RADIUS - 10);
-        if (!overlapsAny(x, y, START_RADIUS, balls)) {
-          balls.push(makeBall(team, x, y, START_RADIUS));
+        const x = rand(startRadius + 10, W - startRadius - 10);
+        const y = rand(startRadius + 10, H - startRadius - 10);
+        if (!overlapsAny(x, y, startRadius, balls)) {
+          balls.push(makeBall(team, x, y, startRadius));
           placed++;
         }
       }
@@ -267,8 +304,8 @@
       b.steerT += 1;
       if (b.steerT > rand(40, 90)) {
         b.steerT = 0;
-        b.vx += rand(-0.4, 0.4);
-        b.vy += rand(-0.4, 0.4);
+        b.vx += rand(-0.9, 0.9);
+        b.vy += rand(-0.9, 0.9);
         const speed = Math.hypot(b.vx, b.vy);
         if (speed > MAX_SPEED) {
           b.vx = (b.vx / speed) * MAX_SPEED;
@@ -392,6 +429,10 @@
 
   restartBtn.addEventListener('click', initGame);
   resetBtn.addEventListener('click', initGame);
+  ballsPerTeamInput.addEventListener('change', initGame);
+  ballsPerTeamInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { ballsPerTeamInput.blur(); initGame(); }
+  });
   pauseBtn.addEventListener('click', () => {
     if (gameOver) return;
     running = !running;
